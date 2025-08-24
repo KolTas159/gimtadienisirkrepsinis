@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dovido NBA Quiz</title>
+<style>
+  body { font-family: sans-serif; margin:0; padding:0; text-align:center; background:#fef3c7; color:#1e293b; overflow-x:hidden; }
+  button { margin:5px; padding:10px 15px; font-size:16px; border-radius:8px; border:none; background:#60A5FA; color:white; box-shadow:0 0 10px #3B82F6; cursor:pointer; transition:all 0.3s; }
+  .message { color:#10B981; font-size:18px; margin:10px; }
+  .code-display { font-family: monospace; font-size:24px; margin:10px; color:#B45309; text-shadow:0 0 10px #FBBF24; }
+  .timer { float:right; font-size:18px; color:#B45309; }
+  @keyframes bounce { 0%{transform:translateY(0);} 50%{transform:translateY(-20px);} 100%{transform:translateY(0);} }
+  @keyframes pulse { 0% {transform:scale(1);} 50% {transform:scale(1.1);} 100% {transform:scale(1);} }
+</style>
+</head>
+<body>
+<div id="quiz-container">
+  <h1>🎉 Dovidai, su gimtadieniu! 🎉</h1>
+  <h2>Tave sveikina Marius ir Ieva! 🏀✨</h2>
+  <p style="font-size:18px; max-width:500px; margin:15px auto; color:#1E40AF; text-align:left; line-height:1.8">
+  📜 <strong>Taisyklės? Jos paprastos kaip įmesti nuo baudų linijos.</strong><br><br>
+  1️⃣ Atlik krepšinio iššūkį – atsakyk į 12 žaibiškų klausimų apie krepšinio pasaulį! 🏆<br><br>
+  2️⃣ DĖMESIO – jeigu padarai klaidą, žaidimas pradeda iš naujo, kaip paslydęs ant parketo! 😱 Nepamiršk, klaidos čia nelaukia!<br><br>
+  3️⃣ SVARBU: jei pereisi visus klausimus be klaidų – slaptas prizas atkeliaus tiesiai į tavo rankas! 🎁 O tas prizas gali būti net saldesnis nei paskutinėmis sekundėmis pataikytas metimas dėl pergalės! 🔥<br><br>
+  4️⃣ Pasiruošęs? Šok į žaidimą ir įrodyk, kad tavo žinios apie krepšinį yra tokios, kaip Michaelio Jordano šuolis! 🏀
+  </p>
+  <button onclick="startGame()" style="margin-top:20px; padding:10px 20px; font-size:18px; background:#3B82F6; color:white; border-radius:12px; box-shadow:0 0 15px #60A5FA; animation:pulse 2s infinite">Pradėti žaidimą 🏀✨</button>
+</div>
+<audio id="swish-sound" src="/sounds/swish.mp3"></audio>
+<audio id="buzzer-sound" src="/sounds/buzzer.mp3"></audio>
+<audio id="fail-sound" src="/sounds/fail.mp3"></audio>
+<audio id="bg-music" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" loop autoplay></audio>
+<audio id="fanfare-sound" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-14.mp3"></audio>
+<canvas id="confetti-canvas" style="position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none;"></canvas>
+<script>
+const questionsData = [
+  {q:"Kuris žaidėjas Eurolygos istorijoje pelnė daugiausia taškų per vieną rungtynių mačą?", options:["Vassilis Spanoulis","Sasha Vezenkov","Juan Carlos Navarro","Luka Dončić"], correct:2},
+  {q:"Kuri komanda laimėjo EuroBasket 2015 čempionatą?", options:["Lietuva","Ispanija","Serbija","Prancūzija"], correct:1},
+  {q:"Kas yra vienintelis žaidėjas, laimėjęs NBA čempionu titulą ir Eurolygos MVP per tą patį dešimtmetį?", options:["Anthony Parker","Dimitris Diamantidis","Nikola Mirotić","Manu Ginóbili"], correct:0},
+  {q:"Kuris NBA žaidėjas 2017 m. sezone rinko didžiausią taškų vidurkį per rungtynes?", options:["James Harden","Russell Westbrook","LeBron James","Klay Thompson"], correct:0},
+  {q:"Kuris žaidėjas turi daugiausiai EuroBasket medalių?", options:["Arvydas Sabonis","Pau Gasol","Dino Radja","Manu Ginóbili"], correct:1},
+  {q:"Kuris NBA žaidėjas NBA karjeroje turi didžiausią blokuotų metimų skaičių per vieną sezoną?", options:["Kobe Bryant","Hakeem Olajuwon","Giannis Antetokounmpo","LeBron James"], correct:1},
+  {q:"Kuri komanda 2012 NBA sezone laimėjo mažiausiai rungtynių?", options:["Charlotte Bobcats","New Jersey Nets","Minnesota Timberwolves","Phoenix Suns"], correct:0},
+  {q:"Kas tapo MVP EuroBasket 2017?", options:["Bogdan Bogdanović","Luka Dončić","Goran Dragić","Tony Parker"], correct:0},
+  {q:"Kuris žaidėjas laimėjo NBA Rookie of the Year 2004?", options:["LeBron James","Dwight Howard","Emeka Okafor","Carmelo Anthony"], correct:0},
+  {q:"Kuris žaidėjas Eurolygoje turi daugiausia tritaškių per karjerą?", options:["Juan Carlos Navarro","Vassilis Spanoulis","Sergio Llull","Nikola Mirotić"], correct:0},
+  {q:"Kuris žaidėjas 2009 NBA sezone užfiksavo daugiausiai užtvarų blokų?", options:["Dwight Howard","Andrew Bogut","Tyson Chandler","Chris Bosh"], correct:0},
+  {q:"Kuri komanda laimėjo EuroBasket 2007 čempionatą?", options:["Ispanija","Rusija","Serbija","Graikija"], correct:0},
+];
+
+let step = 0;
+let timeLeft = 30;
+let timer = null;
+const codeChars = ['M','X','9','G','A','2','B','5','H','M','E','4'];
+
+const quizContainer = document.getElementById('quiz-container');
+const swishSound = document.getElementById('swish-sound');
+const buzzerSound = document.getElementById('buzzer-sound');
+const failSound = document.getElementById('fail-sound');
+const bgMusic = document.getElementById('bg-music');
+const fanfareSound = document.getElementById('fanfare-sound');
+
+bgMusic.volume = 0.3;
+fanfareSound.volume = 0.6;
+
+function startGame(){
+  step = 0;
+  timeLeft = 30;
+  renderQuestion();
+  startTimer();
+  bgMusic.play();
+}
+
+function startTimer(){
+  clearInterval(timer);
+  timeLeft = 30;
+  timer = setInterval(()=>{
+    timeLeft--;
+    renderQuestion();
+    if(timeLeft <=0){
+      failSound.play();
+      alert('⛔ Laikas baigėsi! Žaidimas prasideda iš naujo.');
+      step=0;
+      timeLeft=30;
+      renderQuestion();
+      startTimer();
+    }
+  },1000);
+}
+
+function renderQuestion(){
+  if(step >= questionsData.length){
+    quizContainer.innerHTML = `
+      <div style="font-size:40px; color:#D97706; margin:20px; line-height:1.6">
+        🎉🎂 Dovi! Su 31-uoju gimtadieniu! 🥳<br><br>
+        Tausk šaknis, bet neskubėk sent – dar daug durnysčių gyvenime laukia! 😎💪<br><br>
+        Tegul kiekviena diena būna kaip geriausia žemaitiška šventė – su daug juoko, gardžių valgių 🍖🍰 
+        ir gero draugų kumpio 🍻.<br><br>
+        Linksmaus šėlsmo tau, energijos kaip ugnies 🔥 ir kad svajonės pildytųsi vienas po kito! 🌟<br><br>
+        <strong>Nuo Mariaus ir Ievos 💛💚</strong>
+      </div>
+      <div style="font-size:36px; color:#16A34A; margin-top:40px; text-shadow:0 0 15px #34D399">
+        🎁 Slaptas kodas: <strong>MX9G-A2B5-HME4</strong>
+      </div>
+    `;
+    clearInterval(timer);
+    startConfetti();
+    fanfareSound.currentTime = 0;
+    fanfareSound.play();
+    return;
+  }
+  const q = questionsData[step];
+  quizContainer.innerHTML = `
+    <div class='code-display'>${codeChars.map((c,i)=>i<step?c:'•').join('').replace(/(.{4})(.{4})(.{4})/,'$1 $2 $3')}</div>
+    <div class='timer'>⏱ ${timeLeft}s</div>
+    <h2 style='color:#1E40AF;animation:bounce 1s'>🏀 ${q.q}</h2>
+    ${q.options.map((opt,i)=>`<button onclick='handleAnswer(${i})'>${opt}</button>`).join('')}
+  `;
+}
+
+function handleAnswer(index){
+  clearInterval(timer);
+  const correct = index === questionsData[step].correct;
+  timeLeft = 30;
+
+  if(correct){
+    swishSound.currentTime = 0;
+    swishSound.play();
+    quizContainer.insertAdjacentHTML('beforeend', `<div class='message'>🎯 TAIKLUS METIMAS!</div>`);
+    step++;
+    setTimeout(()=>{renderQuestion(); startTimer();},1000);
+  } else {
+    buzzerSound.play();
+    failSound.play();
+    alert('⛔ Deja, atsakymas neteisingas. Žaidimas prasideda iš naujo.');
+    step=0;
+    timeLeft=30;
+    renderQuestion();
+    startTimer();
+  }
+}
+
+// 🎉 Konfeti efektas
+const confettiCanvas = document.getElementById('confetti-canvas');
+const ctx = confettiCanvas.getContext('2d');
+let confetti = [];
+
+function resizeCanvas(){
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function startConfetti(){
+  confetti = Array.from({length:200}).map(()=>({
+    x: Math.random()*confettiCanvas.width,
+    y: Math.random()*confettiCanvas.height - confettiCanvas.height,
+    r: Math.random()*6+4,
+    d: Math.random()*200+50,
+    color: `hsl(${Math.random()*360},100%,50%)`,
+    tilt: Math.random()*10-10
+  }));
+  requestAnimationFrame(drawConfetti);
+}
+
+function drawConfetti(){
+  ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+  confetti.forEach(p=>{
+    ctx.beginPath();
+    ctx.fillStyle=p.color;
+    ctx.fillRect(p.x,p.y,p.r,p.r);
+  });
+  updateConfetti();
+  requestAnimationFrame(drawConfetti);
+}
+
+function updateConfetti(){
+  confetti.forEach(p=>{
+    p.y += Math.cos(p.d) + 2 + p.r/2;
+    p.x += Math.sin(p.d);
+    if(p.y > confettiCanvas.height){
+      p.y = -10;
+      p.x = Math.random()*confettiCanvas.width;
+    }
+  });
+}
+</script>
+</body>
+</html>
